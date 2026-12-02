@@ -16,6 +16,12 @@ export default function App() {
   });
 
   const handleFormat = async () => {
+  // 1. Instant check for empty or whitespace-only input
+  if (!code || code.trim().length === 0) {
+    setErrorDetails({ message: 'Cannot format empty code blocks.' });
+    return;
+  }
+
   setLoading(true);
   setErrorDetails(null); // Clear previous errors
 
@@ -32,9 +38,9 @@ export default function App() {
     if (response.ok) {
       setFormattedCode(data.formattedCode);
     } else {
-      // Set the structured error message and line number from Express
+      // 2. Include data.details so backend validation messages display clearly
       setErrorDetails({
-        message: data.message || data.error,
+        message: data.details || data.message || data.error,
         line: data.location?.line,
       });
     }
@@ -43,7 +49,7 @@ export default function App() {
   } finally {
     setLoading(false);
   }
- };
+};
 
   
   return (
