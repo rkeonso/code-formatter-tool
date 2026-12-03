@@ -3,11 +3,17 @@ import cors from 'cors';
 import prettier from 'prettier';
 
 const app = express();
-const PORT = 5001;
+const PORT = process.env.PORT || 5001;
+
+const allowedOrigins = [
+  'http://localhost:5173',
+  process.env.CLIENT_URL,
+].filter(Boolean);
 
 app.use(cors({
-  origin: '*',
-  methods: ['GET', 'POST']
+  origin: process.env.CLIENT_URL ? allowedOrigins : '*',
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type'],
 }));
 
 app.use(express.json());
@@ -16,7 +22,31 @@ app.get('/', (req, res) => {
   res.send('🚀 Code Formatter API is live and running!');
 });
 
-app.post('/api/format', async (req, res) => {
+// A custom Express middleware function always takes (req, res, next)
+const validateFormatInput = (req, res, next) => {
+  const { code } = req.body;
+
+  // 1. Check if code exists
+  if (!code || typeof code !== 'string') {
+    return res.status(400).json({
+      error: 'Invalid Request Body',
+      details: 'The "code" field is required and must be a string.',
+    });
+  }
+
+  // 2. Check if code is empty or just whitespace
+  if (code.trim().length === 0) {
+    return res.status(400).json({
+      error: 'Empty Input',
+      details: 'Cannot format empty code blocks.',
+    });
+  }
+
+  // If validation passes, hand control over to the next middleware/route handler
+  next();
+};
+
+app.post('/api/format', validateFormatInput, async (req, res) => {
   const { code, config } = req.body;
 
   if (!code) {
@@ -40,9 +70,13 @@ app.post('/api/format', async (req, res) => {
     });
   } catch (error) {
     // Return syntax errors gracefully if the user types invalid JS
+    const line = error.loc?.line || null;
+    const column = error.loc?.column || null;
+
     res.status(400).json({
       error: 'Syntax Error in input code',
-      details: error.message
+      details: error.message,
+      location: {line, column}
     });
   }
 });
